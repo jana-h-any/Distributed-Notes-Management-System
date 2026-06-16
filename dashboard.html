@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Replica Notes</title>
+  
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-deep: #0b0d14;
+      --bg-surface: #13161f;
+      --bg-elevated: #1a1e2a;
+      --border: #1e2230;
+      --border-focus: #22d3a7;
+      --accent: #22d3a7;
+      --accent-glow: rgba(34, 211, 167, 0.15);
+      --accent-hover: #1ab892;
+      --amber: #f59e0b;
+      --amber-glow: rgba(245, 158, 11, 0.15);
+      --danger: #ef4444;
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --font-display: 'JetBrains Mono', monospace;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --radius: 10px;
+      --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Atmospheric background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 0%, rgba(34, 211, 167, 0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 100%, rgba(245, 158, 11, 0.04) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Subtle grid */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── TOPBAR ─── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 32px;
+      height: 60px;
+      background: rgba(11, 13, 20, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text-primary);
+      letter-spacing: -0.3px;
+    }
+
+    .topbar-brand svg { color: var(--accent); }
+
+    .topbar-nav { display: flex; gap: 4px; }
+
+    .topbar-link {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-decoration: none;
+      cursor: pointer;
+      transition: all var(--transition);
+      border: none;
+      background: none;
+    }
+
+    .topbar-link:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .topbar-link.active {
+      background: var(--accent-glow);
+      color: var(--accent);
+    }
+
+    /* ─── MAIN LAYOUT ─── */
+    .main {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+    }
+
+    .page-header-text h1 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .page-header-text p {
+      margin-top: 6px;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .btn-refresh {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .btn-refresh:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-glow);
+    }
+
+    .btn-refresh:focus-visible {
+      box-shadow: 0 0 0 3px var(--accent-glow);
+      outline: none;
+    }
+
+    .btn-refresh.spinning svg {
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ─── STATS ROW ─── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .stat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .stat-card:nth-child(2) { animation-delay: 0.06s; }
+    .stat-card:nth-child(3) { animation-delay: 0.12s; }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .stat-value.accent { color: var(--accent); }
+    .stat-value.amber { color: var(--amber); }
+
+    /* ─── SECTION HEADER ─── */
+    .section-header {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    /* ─── NODE CARDS ─── */
+    .node-grid {
+      display: grid;
+      gap: 10px;
+    }
+
+    .node-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      transition: all var(--transition);
+      cursor: default;
+      animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .node-card:hover {
+      border-color: rgba(34, 211, 167, 0.2);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+      transform: translateY(-1px);
+    }
+
+    /* Status indicator (pulsing dot) */
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .status-dot::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      animation: statusPulse 2s ease infinite;
+    }
+
+    .status-dot.primary {
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(34, 211, 167, 0.4);
+    }
+
+    .status-dot.primary::after {
+      border: 1.5px solid var(--accent);
+    }
+
+    .status-dot.secondary {
+      background: var(--amber);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+    }
+
+    .status-dot.secondary::after {
+      border: 1.5px solid var(--amber);
+    }
+
+    @keyframes statusPulse {
+      0%, 100% { opacity: 0.6; transform: scale(1); }
+      50% { opacity: 0; transform: scale(1.8); }
+    }
+
+    .node-info {
+      flex: 1;
+    }
+
+    .node-name {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.2px;
+    }
+
+    .node-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .status-badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .status-badge.primary {
+      background: var(--accent-glow);
+      color: var(--accent);
+    }
+
+    .status-badge.secondary {
+      background: var(--amber-glow);
+      color: var(--amber);
+    }
+
+    /* ─── EMPTY / LOADING ─── */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 60px;
+      gap: 6px;
+    }
+
+    .loading-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 1.2s ease infinite;
+    }
+
+    .loading-dot:nth-child(2) { animation-delay: 0.15s; }
+    .loading-dot:nth-child(3) { animation-delay: 0.3s; }
+
+    .error-state {
+      text-align: center;
+      padding: 60px 20px;
+    }
+
+    .error-state svg {
+      color: var(--danger);
+      opacity: 0.6;
+      margin-bottom: 14px;
+    }
+
+    .error-state p {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .error-state .btn-retry {
+      margin-top: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 20px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .error-state .btn-retry:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ─── LAST UPDATED ─── */
+    .last-updated {
+      text-align: center;
+      margin-top: 28px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-display);
+    }
+
+    /* ─── ANIMATIONS ─── */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse {
+      0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+      40% { opacity: 1; transform: scale(1); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .main { padding: 20px 16px 60px; }
+      .topbar { padding: 0 16px; }
+      .stats-row { grid-template-columns: 1fr; }
+      .page-header { flex-direction: column; align-items: flex-start; gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ─── TOPBAR ─── -->
+  <nav class="topbar">
+    <div class="topbar-brand">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
+      Replica Notes
+    </div>
+    <div class="topbar-nav">
+      <a class="topbar-link" href="notes.html">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+        Notes
+      </a>
+      <button class="topbar-link active">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+        Dashboard
+      </button>
+    </div>
+  </nav>
+
+  <!-- ─── MAIN ─── -->
+  <main class="main">
+    <div class="page-header">
+      <div class="page-header-text">
+        <h1>Replica Set</h1>
+      </div>
+      <button class="btn-refresh" id="refreshBtn" onclick="loadStatus()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        Refresh
+      </button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row" id="stats">
+      <div class="stat-card">
+        <div class="stat-label">Total Nodes</div>
+        <div class="stat-value" id="totalNodes">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Primary</div>
+        <div class="stat-value accent" id="primaryCount">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Secondary</div>
+        <div class="stat-value amber" id="secondaryCount">—</div>
+      </div>
+    </div>
+
+    <!-- Nodes -->
+    <div class="section-header">Cluster Members</div>
+    <div class="node-grid" id="nodes">
+      <div class="loading">
+        <div class="loading-dot"></div>
+        <div class="loading-dot"></div>
+        <div class="loading-dot"></div>
+      </div>
+    </div>
+
+    <div class="last-updated" id="lastUpdated"></div>
+  </main>
+
+  <script>
+    const STATUS_API = "http://localhost:3000/status";
+
+    async function loadStatus() {
+      const btn = document.getElementById("refreshBtn");
+      btn.classList.add("spinning");
+
+      try {
+        const res = await fetch(STATUS_API);
+        const data = await res.json();
+
+        const members = data.members || [];
+        const primaryCount = members.filter(m => m.stateStr === "PRIMARY").length;
+        const secondaryCount = members.filter(m => m.stateStr === "SECONDARY").length;
+
+        // Update stats
+        document.getElementById("totalNodes").textContent = members.length;
+        document.getElementById("primaryCount").textContent = primaryCount;
+        document.getElementById("secondaryCount").textContent = secondaryCount;
+
+        // Render nodes
+        const container = document.getElementById("nodes");
+        container.innerHTML = "";
+
+        members.forEach((node, i) => {
+          const isPrimary = node.stateStr === "PRIMARY";
+          const type = isPrimary ? "primary" : "secondary";
+
+          const card = document.createElement("div");
+          card.className = "node-card";
+          card.style.animationDelay = `${i * 0.08}s`;
+          card.innerHTML = `
+            <div class="status-dot ${type}"></div>
+            <div class="node-info">
+              <div class="node-name">${escapeHtml(node.name)}</div>
+              <div class="node-meta">State: ${node.state} · Health: ${node.health ?? '—'}</div>
+            </div>
+            <span class="status-badge ${type}">${node.stateStr}</span>`;
+          container.appendChild(card);
+        });
+
+        // // Timestamp
+        // const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        // document.getElementById("lastUpdated").textContent = `Last updated: ${now}`;
+
+      } catch (err) {
+        const container = document.getElementById("nodes");
+        container.innerHTML = `
+          <div class="error-state">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <p>Could not connect to the server.<br>Make sure the backend is running on port 3000.</p>
+            <button class="btn-retry" onclick="loadStatus()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              Retry
+            </button>
+          </div>`;
+      } finally {
+        btn.classList.remove("spinning");
+      }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str || '';
+      return div.innerHTML;
+    }
+
+    loadStatus();
+  </script>
+</body>
+</html>
